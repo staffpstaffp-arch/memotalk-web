@@ -1,0 +1,1103 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>메모톡</title>
+<style>
+:root {
+  --bg: #F8F5EE; --card: #FFFFFF; --sunken: #F2EDE4; --pressed: #E8E2D6;
+  --primary: #4A4D52; --primary-pressed: #3A3D41; --text: #26282B; --sub: #4F5256; --muted: #6E7074;
+  --field: #8C877F; --delete: #B3261E; --hair: rgba(38,40,43,.08); --hair2: rgba(38,40,43,.12);
+  --alert-bg: #FBEAE7; --alert-text: #8C1D18; --notice: #26282B;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--text); font: 14px/1.5 "Malgun Gothic", sans-serif; display: flex; flex-direction: column; }
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+.top { display: flex; align-items: center; gap: 16px; min-height: 64px; padding: 8px 20px; }
+.top h1 { font-size: 22px; font-weight: 600; margin: 0; }
+.status { flex: 1; color: var(--muted); font-size: 12px; }
+.status.error { color: var(--delete); }
+.top-actions { display: flex; gap: 8px; }
+
+.btn { min-height: 48px; padding: 0 16px; border: 0; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.btn.primary { background: var(--primary); color: #fff; font-weight: 500; }
+.btn.primary:hover { background: var(--primary-pressed); }
+.btn.secondary { background: var(--sunken); }
+.btn.secondary:hover { background: var(--pressed); }
+.btn.quiet { background: transparent; }
+.btn.quiet:hover { background: var(--sunken); }
+.btn.danger { background: transparent; color: var(--delete); }
+.btn.danger:hover { background: var(--sunken); }
+.btn.pill { border-radius: 24px; padding: 0 18px; }
+.btn:disabled { opacity: .45; cursor: default; }
+.link-btn { min-height: 48px; padding: 0 12px; border: 0; background: transparent; text-decoration: underline; font-weight: 500; border-radius: 12px; }
+.link-btn:hover { background: var(--sunken); }
+
+.warn { margin: 0 20px 8px; padding: 12px 16px; border-radius: 12px; background: var(--alert-bg); color: var(--alert-text); }
+
+.main { flex: 1; display: grid; grid-template-columns: minmax(300px, 380px) 1fr; gap: 16px; padding: 0 20px 20px; min-height: 0; }
+.left { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.right { background: var(--card); border-radius: 16px; padding: 24px; overflow: auto; min-height: 0; }
+
+.seg { display: flex; gap: 4px; background: var(--sunken); border-radius: 16px; padding: 4px; }
+.seg button { flex: 1; min-height: 48px; border: 0; border-radius: 12px; background: transparent; color: var(--sub); }
+.seg button[aria-selected="true"] { background: var(--primary); color: #fff; font-weight: 500; }
+.seg .n { font-variant-numeric: tabular-nums; opacity: .8; margin-left: 4px; }
+
+.field { width: 100%; min-height: 48px; padding: 0 14px; border: 1px solid var(--field); border-radius: 12px; background: var(--card); }
+textarea.field { padding: 12px 14px; resize: vertical; min-height: 200px; line-height: 1.6; }
+
+.list { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 8px; padding-bottom: 8px; }
+.card { display: flex; align-items: flex-start; gap: 4px; background: var(--card); border-radius: 16px; padding: 8px 12px 12px 4px; border: 2px solid transparent; }
+.card.sel { border-color: var(--primary); }
+.card .star { width: 48px; height: 48px; flex: none; border: 0; background: transparent; border-radius: 24px; font-size: 20px; color: var(--primary); }
+.card .star:hover { background: var(--sunken); }
+.card .body { flex: 1; min-width: 0; border: 0; background: transparent; text-align: left; padding: 6px 0 0; }
+.card .title { font-size: 16px; font-weight: 500; }
+.card .meta { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.card .preview { color: var(--sub); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 4px; white-space: pre-line; }
+.card .chips { color: var(--muted); font-size: 12px; margin-top: 4px; }
+.card .days { color: var(--muted); font-size: 12px; }
+.card .row-actions { display: flex; gap: 4px; margin-top: 8px; }
+.empty { text-align: center; color: var(--muted); padding: 40px 16px; }
+.trash-link { min-height: 48px; border: 0; background: transparent; color: var(--sub); text-align: left; padding: 0 12px; border-radius: 12px; }
+.trash-link:hover, .trash-link[aria-selected="true"] { background: var(--sunken); }
+
+.ed h2 { font-size: 20px; font-weight: 600; margin: 0 0 16px; }
+.ed .label { display: block; font-size: 12px; color: var(--sub); margin: 20px 0 6px; font-weight: 500; }
+.tags { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.tag { display: inline-flex; align-items: center; min-height: 32px; padding: 0 4px 0 12px; border-radius: 16px; background: var(--sunken); }
+.tag button { width: 32px; height: 32px; border: 0; background: transparent; border-radius: 16px; }
+.tag button:hover { background: var(--pressed); }
+.tags input { flex: 1; min-width: 160px; }
+.links { display: flex; flex-direction: column; gap: 8px; }
+.link-row { display: flex; gap: 8px; }
+.thumbs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.thumb { position: relative; width: 72px; height: 72px; border-radius: 10px; overflow: hidden; background: var(--sunken); }
+.thumb img { width: 100%; height: 100%; object-fit: cover; }
+.thumb .x { position: absolute; top: 2px; right: 2px; width: 28px; height: 28px; border: 0; border-radius: 14px; background: rgba(38,40,43,.78); color: #fff; }
+.thumb .missing { font-size: 12px; color: var(--muted); padding: 8px; }
+.voice { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.voice audio { height: 40px; }
+.voice .name { color: var(--sub); font-size: 12px; }
+.ed .actions { display: flex; gap: 8px; margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--hair2); }
+.ed .actions .spacer { flex: 1; }
+.ed .hint { color: var(--muted); font-size: 12px; margin-top: 8px; }
+
+.notice { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--notice); color: #fff; padding: 12px 20px; border-radius: 12px; min-height: 48px; display: flex; align-items: center; }
+.blocked { position: fixed; inset: 0; background: var(--bg); display: flex; align-items: center; justify-content: center; text-align: center; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>메모톡</h1>
+  <div id="status" class="status" role="status" aria-live="polite">연결 안 됨</div>
+  <div class="top-actions">
+    <button id="connect" class="btn secondary">드라이브 파일 연결</button>
+    <button id="new" class="btn primary pill" disabled>새 메시지</button>
+  </div>
+</header>
+<div id="warn" class="warn" role="alert" hidden></div>
+<main class="main">
+  <section class="left" aria-label="메시지 목록">
+    <div class="seg" role="tablist">
+      <button id="tab-fav" role="tab">즐겨찾기 <span class="n" id="n-fav">0</span></button>
+      <button id="tab-all" role="tab">전체 <span class="n" id="n-all">0</span></button>
+    </div>
+    <input id="search" class="field" type="search" placeholder="제목·태그·내용에서 찾기" aria-label="검색">
+    <div id="list" class="list"></div>
+    <button id="tab-trash" class="trash-link">휴지통 <span id="n-trash">0</span></button>
+  </section>
+  <section class="right" id="editor" aria-label="편집"></section>
+</main>
+<div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+<div id="blocked" class="blocked" hidden>
+  <div><h2>크롬이나 엣지로 열어 주세요</h2><p>이 브라우저는 드라이브 폴더의 파일을 직접 읽고 쓸 수 없어요.</p></div>
+</div>
+<input id="pick-image" type="file" accept="image/*" multiple hidden>
+<input id="pick-voice" type="file" accept="audio/*" hidden>
+<script src="https://accounts.google.com/gsi/client" async></script>
+<script src="https://apis.google.com/js/api.js" async></script>
+<script>
+// 폰과 PC(드라이브 파일)의 내용을 합칩니다. 폰 Model.kt 의 Merge 와 같은 규칙입니다.
+// 브라우저에서는 전역 MTMerge, node 에서는 require 로 씁니다.
+(function () {
+  const TRASH_DAYS = 30;
+  const PURGED_DAYS = 60;
+  const DAY_MS = 86400000;
+
+  const expired = (deletedAt, now) => deletedAt > 0 && now - deletedAt > TRASH_DAYS * DAY_MS;
+
+  /** 60일 지난 '완전 삭제' 기록은 정리합니다 */
+  function prunePurged(purged, now) {
+    const out = {};
+    for (const [k, t] of Object.entries(purged || {})) if (now - t < PURGED_DAYS * DAY_MS) out[k] = t;
+    return out;
+  }
+
+  /**
+   * 같은 메시지·카테고리는 더 최근에 고친 쪽(modified)을 남깁니다. 같으면 mine 쪽.
+   * 마지막 사용 시각은 두 쪽 중 늦은 값. 휴지통 30일 지난 것과 완전 삭제한 것은 뺍니다.
+   * mine / theirs = { messages, categories, purged }. 입력은 고치지 않습니다.
+   */
+  function merge(mine, theirs, now) {
+    const purged = { ...(mine.purged || {}) };
+    for (const [k, t] of Object.entries(theirs.purged || {})) purged[k] = Math.max(t, purged[k] || 0);
+    const kept = prunePurged(purged, now);
+
+    const msgs = new Map();
+    for (const m of mine.messages || []) msgs.set(m.id, m);
+    for (const t of theirs.messages || []) {
+      const m = msgs.get(t.id);
+      if (!m) msgs.set(t.id, t);
+      else {
+        const won = (t.modified || 0) > (m.modified || 0) ? t : m;
+        msgs.set(t.id, { ...won, lastUsed: Math.max(t.lastUsed || 0, m.lastUsed || 0) });
+      }
+    }
+    const cats = new Map();
+    for (const c of mine.categories || []) cats.set(c.id, c);
+    for (const t of theirs.categories || []) {
+      const c = cats.get(t.id);
+      if (!c || (t.modified || 0) > (c.modified || 0)) cats.set(t.id, t);
+    }
+    return {
+      messages: [...msgs.values()].filter(m => !(m.id in kept) && !expired(m.deletedAt || 0, now)),
+      categories: [...cats.values()].filter(c => !(c.id in kept) && !expired(c.deletedAt || 0, now)),
+      purged: kept,
+    };
+  }
+
+  const sortKey = m => (m.lastUsed > 0 ? m.lastUsed : m.created || 0);
+
+  /** 홈 목록: 최근 사용한 순 (안 썼으면 만든 시각), 같으면 제목 순 */
+  const sorted = list => [...list].sort((a, b) => sortKey(b) - sortKey(a) || (a.title < b.title ? -1 : a.title > b.title ? 1 : 0));
+
+  const daysLeft = (deletedAt, now) => Math.min(TRASH_DAYS, Math.max(0, TRASH_DAYS - Math.floor((now - deletedAt) / DAY_MS)));
+
+  /** 앞에 http 가 없으면 https:// 를 붙입니다 */
+  function normalizeLink(s) {
+    const t = (s || '').trim();
+    if (!t) return t;
+    return /^https?:\/\//i.test(t) ? t : 'https://' + t;
+  }
+
+  const isFile = p => p.kind === 'IMAGE' || p.kind === 'VOICE';
+
+  /** 복사용 글: 글·링크 통만 이어 붙입니다 */
+  const bodyOf = m => (m.parts || []).filter(p => !isFile(p) && (p.text || '').trim()).map(p => p.text.trim()).join('\n\n');
+
+  /** 쉼표로 나눠 태그를 더합니다. 같은 태그는 한 번만 */
+  function addTags(tags, text) {
+    const out = [...tags];
+    for (const t of String(text || '').split(/[,，]/).map(x => x.trim())) if (t && !out.includes(t)) out.push(t);
+    return out;
+  }
+
+  const MTMerge = { addTags, TRASH_DAYS, PURGED_DAYS, DAY_MS, merge, prunePurged, expired, sorted, daysLeft, normalizeLink, bodyOf, isFile };
+  if (typeof module !== 'undefined') module.exports = MTMerge;
+  else globalThis.MTMerge = MTMerge;
+})();
+
+// 드라이브 파일 읽기·쓰기. 폰 Codec.kt 와 같은 모양이고, 모르는 칸은 지우지 않고 그대로 둡니다.
+// 브라우저에서는 전역 MTCodec, node 에서는 require 로 씁니다.
+(function () {
+  const APP = 'memotalk2';
+  const VERSION = 1;
+  const IMAGE_EXT = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'heic'];
+  const VOICE_EXT = ['m4a', 'mp4a', 'mp3', 'aac', 'amr', 'wav', 'ogg', '3gp'];
+  const MIME = {
+    jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', heic: 'image/heic',
+    m4a: 'audio/mp4', mp4a: 'audio/mp4', mp3: 'audio/mpeg', aac: 'audio/aac', amr: 'audio/amr', wav: 'audio/wav', ogg: 'audio/ogg', '3gp': 'audio/3gpp',
+  };
+  const mimeOf = ext => MIME[(ext || '').toLowerCase()] || '';
+
+  const isObj = o => o && typeof o === 'object' && !Array.isArray(o);
+  const hasId = o => isObj(o) && typeof o.id === 'string';
+  const num = v => (typeof v === 'number' && isFinite(v) ? v : 0);
+  const str = v => (typeof v === 'string' ? v : '');
+
+  function att(o) {
+    if (!hasId(o) || (o.kind !== 'IMAGE' && o.kind !== 'VOICE') || typeof o.file !== 'string') return null;
+    return { ...o, name: str(o.name), mime: str(o.mime), size: num(o.size), durationMs: num(o.durationMs) };
+  }
+
+  function part(o) {
+    if (!hasId(o) || !['TEXT', 'LINK', 'IMAGE', 'VOICE'].includes(o.kind)) return null;
+    return { ...o, text: str(o.text), att: o.att == null ? null : att(o.att), delaySec: Number.isInteger(o.delaySec) ? o.delaySec : 3 };
+  }
+
+  /** 2.0.0 모양(body + images + voice)을 통으로 바꿉니다 (폰 legacyParts 와 같게) */
+  function legacyParts(o) {
+    const out = [];
+    if (str(o.body).trim()) out.push({ id: `${o.id}-t`, kind: 'TEXT', text: o.body, att: null, delaySec: 0 });
+    const files = [...(Array.isArray(o.images) ? o.images : []), ...(o.voice ? [o.voice] : [])].map(att).filter(Boolean);
+    files.forEach((a, i) => out.push({ id: `${o.id}-f${i}`, kind: a.kind === 'VOICE' ? 'VOICE' : 'IMAGE', text: '', att: a, delaySec: i === 0 ? 3 : 0 }));
+    return out;
+  }
+
+  function message(o) {
+    if (!hasId(o)) return null;
+    const m = { ...o };
+    if (Array.isArray(o.parts)) m.parts = o.parts.map(part).filter(Boolean);
+    else { m.parts = legacyParts(o); delete m.body; delete m.images; delete m.voice; }
+    return {
+      ...m,
+      title: str(o.title), categoryId: str(o.categoryId),
+      tags: Array.isArray(o.tags) ? o.tags.map(String) : [],
+      fav: o.fav === true, lastUsed: num(o.lastUsed), created: num(o.created), modified: num(o.modified), deletedAt: num(o.deletedAt),
+    };
+  }
+
+  function category(o) {
+    if (!hasId(o)) return null;
+    return { ...o, name: str(o.name), color: str(o.color) || '#F2C4B0', order: num(o.order), modified: num(o.modified), deletedAt: num(o.deletedAt) };
+  }
+
+  /** 파일 내용을 읽습니다. 비었으면 null, 메모톡 파일이 아니면 오류 */
+  function parse(text) {
+    if (!text || !text.trim()) return null;
+    let o;
+    try { o = JSON.parse(text); } catch (e) { throw new Error('메모톡 2.0 파일이 아니에요 (JSON이 아님)'); }
+    if (!isObj(o) || o.app !== APP) throw new Error('메모톡 2.0 파일이 아니에요');
+    const purged = {};
+    if (isObj(o.purged)) for (const [k, v] of Object.entries(o.purged)) purged[k] = num(v);
+    return {
+      raw: o,
+      messages: (Array.isArray(o.messages) ? o.messages : []).map(message).filter(Boolean),
+      categories: (Array.isArray(o.categories) ? o.categories : []).map(category).filter(Boolean),
+      purged,
+      files: isObj(o.files) ? { ...o.files } : {},
+    };
+  }
+
+  const sortedPurged = p => Object.fromEntries(Object.keys(p || {}).sort().map(k => [k, p[k]]));
+  const usedFiles = messages => new Set(messages.flatMap(m => (m.parts || []).map(p => p.att && p.att.file).filter(Boolean)));
+
+  /** 파일에 쓸 글. 남은 메시지가 쓰는 첨부만 files 에 넣습니다 */
+  function serialize(doc, now) {
+    const used = usedFiles(doc.messages);
+    const files = {};
+    for (const [k, v] of Object.entries(doc.files || {})) if (used.has(k)) files[k] = v;
+    return JSON.stringify({
+      ...(doc.raw || {}),
+      app: APP, v: VERSION,
+      categories: doc.categories || [],
+      messages: doc.messages || [],
+      purged: sortedPurged(doc.purged),
+      saved: now,
+      files,
+    });
+  }
+
+  /** 첨부 내용과 저장 시각을 뺀 비교용 글 (바뀐 게 있는지 볼 때) */
+  function fingerprint(d) {
+    const byId = (a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+    return JSON.stringify({
+      categories: [...(d.categories || [])].sort(byId),
+      messages: [...(d.messages || [])].sort(byId),
+      purged: sortedPurged(d.purged),
+    });
+  }
+
+  /** 폰 Attachments.newId() 와 같은 모양: UUID 앞 12자 */
+  const newId = () => crypto.randomUUID().slice(0, 12);
+
+  const MTCodec = { APP, VERSION, IMAGE_EXT, VOICE_EXT, mimeOf, parse, serialize, fingerprint, newId };
+  if (typeof module !== 'undefined') module.exports = MTCodec;
+  else globalThis.MTCodec = MTCodec;
+})();
+
+// 드라이브 폴더의 memotalk-data.json 연결·읽기·합쳐 저장.
+// 저장은 항상 "다시 읽기 → 합치기 → 바뀌었으면 쓰기" 입니다. 그래야 폰에서 방금 고친 내용이 사라지지 않습니다.
+(function () {
+  const M = typeof module !== 'undefined' ? require('./merge.js') : globalThis.MTMerge;
+  const C = typeof module !== 'undefined' ? require('./codec.js') : globalThis.MTCodec;
+
+  /**
+   * 저장 공통 규칙: 다시 읽기 → 합치기 → 바뀌었으면 쓰기.
+   * io = { read(): {doc, modified}, write(text): modified }
+   * mine = { messages, categories, purged, files }
+   * 돌려줌: { data: {messages, categories, purged}, files, wrote, modified }
+   */
+  async function saveMergedWith(io, mine, now) {
+    const { doc: theirs, modified: before } = await io.read();
+    const t = theirs || { raw: {}, messages: [], categories: [], purged: {}, files: {} };
+    const data = M.merge(mine, t, now);
+    const files = { ...t.files, ...(mine.files || {}) };
+    const changed = !theirs || C.fingerprint(data) !== C.fingerprint(t);
+    const modified = changed ? await io.write(C.serialize({ raw: t.raw, ...data, files }, now)) : before;
+    return { data, files, wrote: changed, modified };
+  }
+
+  /** PC: 드라이브 앱 폴더의 파일 (File System Access API) */
+  class DriveFile {
+    constructor(handle) { this.handle = handle; }
+
+    get name() { return this.handle.name || 'memotalk-data.json'; }
+
+    /** { doc: Doc|null, modified } */
+    async read() {
+      const f = await this.handle.getFile();
+      return { doc: C.parse(await f.text()), modified: f.lastModified };
+    }
+
+    async changedSince(modified) {
+      return (await this.handle.getFile()).lastModified !== modified;
+    }
+
+    async write(text) {
+      const w = await this.handle.createWritable();
+      await w.write(text);
+      await w.close();
+      return (await this.handle.getFile()).lastModified;
+    }
+
+    saveMerged(mine, now) { return saveMergedWith(this, mine, now); }
+  }
+
+  // ---------- 브라우저 전용: 파일 고르기와 기억하기 ----------
+
+  const DB = 'memotalk-pc', STORE = 'handles', KEY = 'drive';
+
+  function db() {
+    return new Promise((ok, no) => {
+      const r = indexedDB.open(DB, 1);
+      r.onupgradeneeded = () => r.result.createObjectStore(STORE);
+      r.onsuccess = () => ok(r.result);
+      r.onerror = () => no(r.error);
+    });
+  }
+
+  async function pickFile() {
+    const [h] = await window.showOpenFilePicker({
+      types: [{ description: '메모톡 파일', accept: { 'application/json': ['.json'] } }],
+      excludeAcceptAllOption: false, multiple: false,
+    });
+    return h;
+  }
+
+  async function rememberHandle(handle) {
+    const d = await db();
+    await new Promise((ok, no) => {
+      const t = d.transaction(STORE, 'readwrite');
+      t.objectStore(STORE).put(handle, KEY);
+      t.oncomplete = ok; t.onerror = () => no(t.error);
+    });
+  }
+
+  async function savedHandle() {
+    const d = await db();
+    return new Promise(ok => {
+      const r = d.transaction(STORE).objectStore(STORE).get(KEY);
+      r.onsuccess = () => ok(r.result || null);
+      r.onerror = () => ok(null);
+    });
+  }
+
+  /** ask=true 면 크롬이 허용을 묻습니다 (버튼 클릭 안에서만) */
+  async function ensurePermission(handle, ask) {
+    const o = { mode: 'readwrite' };
+    const s = await handle.queryPermission(o);
+    if (s === 'granted' || !ask) return s;
+    return handle.requestPermission(o);
+  }
+
+  const MTFile = { DriveFile, saveMergedWith, pickFile, rememberHandle, savedHandle, ensurePermission };
+  if (typeof module !== 'undefined') module.exports = MTFile;
+  else globalThis.MTFile = MTFile;
+})();
+
+// 웹: 구글 드라이브 API 로 memotalk-data.json 을 읽고 씁니다. PC판 DriveFile 과 같은 모양입니다.
+// 브라우저에서는 전역 MTDriveApi, node 에서는 require 로 씁니다.
+(function () {
+  const C = typeof module !== 'undefined' ? require('./codec.js') : globalThis.MTCodec;
+  const F = typeof module !== 'undefined' ? require('./file.js') : globalThis.MTFile;
+  const API = 'https://www.googleapis.com/drive/v3/files/';
+  const UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files/';
+
+  function noFile() {
+    const e = new Error('드라이브 파일을 열 수 없어요. 파일을 다시 골라 주세요');
+    e.code = 'NO_FILE';
+    return e;
+  }
+
+  class ApiFile {
+    /** getToken(refresh?: boolean) → Promise<access token> */
+    constructor(fileId, getToken, fetchImpl) {
+      this.id = fileId;
+      this.getToken = getToken;
+      this.fetch = fetchImpl || ((...a) => fetch(...a));
+      this.name = 'memotalk-data.json';
+    }
+
+    /** 로그인 토큰을 붙여 요청. 401 이면 토큰을 다시 받아 한 번 더 */
+    async call(url, opt = {}, retried = false) {
+      const token = await this.getToken(retried);
+      const res = await this.fetch(url, { ...opt, headers: { ...(opt.headers || {}), Authorization: `Bearer ${token}` } });
+      if (res.status === 401 && !retried) return this.call(url, opt, true);
+      if (res.status === 404 || res.status === 403) throw noFile();
+      if (!res.ok) throw new Error(`드라이브에서 오류가 났어요 (${res.status})`);
+      return res;
+    }
+
+    async meta() {
+      const m = await (await this.call(`${API}${this.id}?fields=version,name,modifiedTime`)).json();
+      if (m.name) this.name = m.name;
+      return Number(m.version) || 0;
+    }
+
+    /** { doc: Doc|null, modified(version) } */
+    async read() {
+      const modified = await this.meta();
+      const text = await (await this.call(`${API}${this.id}?alt=media`)).text();
+      return { doc: C.parse(text), modified };
+    }
+
+    async changedSince(modified) { return (await this.meta()) !== modified; }
+
+    async write(text) {
+      const res = await this.call(`${UPLOAD}${this.id}?uploadType=media&fields=version`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json; charset=UTF-8' }, body: text,
+      });
+      return Number((await res.json()).version) || 0;
+    }
+
+    saveMerged(mine, now) { return F.saveMergedWith(this, mine, now); }
+  }
+
+  const MTDriveApi = { ApiFile };
+  if (typeof module !== 'undefined') module.exports = MTDriveApi;
+  else globalThis.MTDriveApi = MTDriveApi;
+})();
+
+// 웹 메모톡 설정: 구글 클라우드 콘솔에서 받은 값. 공개돼도 되는 값입니다 (허용 주소로 막혀 있음).
+globalThis.MTWebConfig = {
+  CLIENT_ID: '49328000307-cgmauf2rirqadpbba75atmqi1l30kian.apps.googleusercontent.com',
+  API_KEY: 'AIzaSyAzGu0p6J5sFu3hlxfVfVQ1INBWNGa1Agc',
+  APP_ID: '49328000307',
+};
+
+// 웹판 연결 방식: 구글 로그인 → (처음 한 번) 드라이브 파일 고르기 → 드라이브 API 로 읽고 쓰기.
+// app.js 보다 먼저 실려 globalThis.MTAdapter 를 정합니다.
+(function () {
+  const CFG = globalThis.MTWebConfig || {};
+  const SCOPE = 'https://www.googleapis.com/auth/drive.file';
+  const FILE_KEY = 'memotalk-web-file';
+  const TOKEN_KEY = 'memotalk-web-token';
+
+  let tokenClient = null;
+  let token = null; // { value, exp }
+  try { token = JSON.parse(sessionStorage.getItem(TOKEN_KEY) || 'null'); } catch (_) { token = null; }
+
+  const tokenValid = () => token && token.exp - 60000 > Date.now();
+  const fileId = () => localStorage.getItem(FILE_KEY);
+
+  function loginError(msg) {
+    const e = new Error(msg || "로그인이 끝났어요. 위쪽 '다시 로그인'을 눌러 주세요");
+    e.code = 'LOGIN';
+    return e;
+  }
+
+  /** 구글 스크립트가 실릴 때까지 기다립니다 */
+  function ready(test, what) {
+    return new Promise((ok, no) => {
+      const t0 = Date.now();
+      (function wait() {
+        if (test()) return ok();
+        if (Date.now() - t0 > 15000) return no(new Error(`${what}을(를) 불러오지 못했어요. 인터넷 연결을 확인해 주세요`));
+        setTimeout(wait, 100);
+      })();
+    });
+  }
+
+  async function client() {
+    if (tokenClient) return tokenClient;
+    await ready(() => globalThis.google && google.accounts && google.accounts.oauth2, '구글 로그인');
+    tokenClient = google.accounts.oauth2.initTokenClient({ client_id: CFG.CLIENT_ID, scope: SCOPE, callback: () => {} });
+    return tokenClient;
+  }
+
+  /** 토큰 받기. refresh=true 면 새로 받음 (버튼 클릭 안에서 불러야 창이 막히지 않음) */
+  async function getToken(refresh) {
+    if (!refresh) {
+      if (tokenValid()) return token.value;
+      // 저절로 도는 맞춤(30초마다)에서는 로그인 창을 띄우지 않고 버튼으로 받습니다
+      throw loginError();
+    }
+    const c = await client();
+    return new Promise((ok, no) => {
+      c.callback = r => {
+        if (r.error) return no(loginError(r.error === 'access_denied' ? '드라이브 사용을 허용해야 쓸 수 있어요' : undefined));
+        token = { value: r.access_token, exp: Date.now() + (Number(r.expires_in) || 3600) * 1000 };
+        sessionStorage.setItem(TOKEN_KEY, JSON.stringify(token));
+        ok(token.value);
+      };
+      c.error_callback = () => no(loginError());
+      c.requestAccessToken({ prompt: '' });
+    });
+  }
+
+  /** 드라이브 파일 고르기 (Google Picker) */
+  async function pick() {
+    await ready(() => globalThis.gapi, 'Google Picker');
+    await new Promise(ok => gapi.load('picker', ok));
+    const t = await getToken(false);
+    return new Promise(ok => {
+      const view = new google.picker.DocsView(google.picker.ViewId.DOCS)
+        .setMimeTypes('application/json,text/plain,application/octet-stream')
+        .setMode(google.picker.DocsViewMode.LIST);
+      new google.picker.PickerBuilder()
+        .setTitle('memotalk-data.json 고르기')
+        .addView(view)
+        .setOAuthToken(t)
+        .setDeveloperKey(CFG.API_KEY)
+        .setAppId(CFG.APP_ID)
+        .setLocale('ko')
+        .setCallback(d => {
+          if (d.action === google.picker.Action.PICKED) ok(d.docs[0].id);
+          else if (d.action === google.picker.Action.CANCEL) ok(null);
+        })
+        .build()
+        .setVisible(true);
+    });
+  }
+
+  const openFile = c => c.open(new MTDriveApi.ApiFile(fileId(), getToken));
+
+  const askPick = c => c.setAction('드라이브 파일 고르기', () => adapter.choose(c), '처음 한 번, 내 드라이브의 memotalk-data.json을 골라 주세요');
+
+  const adapter = {
+    async start(c) {
+      if (!CFG.CLIENT_ID || !CFG.API_KEY || !CFG.APP_ID) return c.setError('설정이 비어 있어요 (web-config.js)');
+      if (tokenValid() && fileId()) return openFile(c);
+      c.setAction('구글 로그인', () => adapter.login(c), fileId() ? '로그인하면 바로 열려요' : '구글 계정으로 로그인해 주세요');
+    },
+    async login(c) {
+      try {
+        await getToken(true);
+        if (fileId()) await openFile(c); else askPick(c);
+      } catch (e) { c.setError(e.message || String(e)); }
+    },
+    async choose(c) {
+      try {
+        const id = await pick();
+        if (!id) return;
+        localStorage.setItem(FILE_KEY, id);
+        await openFile(c);
+      } catch (e) { c.setError(e.message || String(e)); }
+    },
+    onError(e, c) {
+      if (e.code === 'NO_FILE') {
+        localStorage.removeItem(FILE_KEY);
+        c.close();
+        askPick(c);
+        c.setError(e.message);
+      } else if (e.code === 'LOGIN') {
+        c.setAction('다시 로그인', async () => {
+          try { await getToken(true); c.setAction(null); c.retry(); } catch (err) { c.setError(err.message || String(err)); }
+        });
+        c.setError(e.message);
+      }
+    },
+  };
+
+  globalThis.MTAdapter = adapter;
+})();
+
+// 메모톡 PC 화면: 목록 · 편집 · 휴지통. 모든 변경은 바로 드라이브 파일에 합쳐 저장합니다.
+(function () {
+  const M = globalThis.MTMerge, C = globalThis.MTCodec, F = globalThis.MTFile;
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  const S = {
+    file: null,          // DriveFile
+    action: null,        // 위쪽 버튼 { label, run } (연결 전)
+    note: '',            // 연결 전 상태 글
+    data: { messages: [], categories: [], purged: {} },
+    files: {},           // att.file → base64
+    modified: 0,         // 마지막으로 본 파일 수정 시각
+    lastSync: 0,
+    error: '',
+    tab: null,           // 'fav' | 'all' | 'trash'
+    query: '',
+    sel: null,           // 고른 메시지 id, 'new' = 새 메시지
+    draft: null,         // 편집 중인 내용
+    dirty: false,
+    saving: Promise.resolve(),
+  };
+
+  // ---------- 시각 ----------
+
+  function dayGap(t) {
+    const a = new Date(); a.setHours(0, 0, 0, 0);
+    const b = new Date(t); b.setHours(0, 0, 0, 0);
+    return Math.round((a - b) / M.DAY_MS);
+  }
+  function hm(t) {
+    const d = new Date(t), h = d.getHours();
+    return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`;
+  }
+  function clock(t) {
+    if (!t) return '아직 없음';
+    const g = dayGap(t), d = new Date(t);
+    return g === 0 ? `오늘 ${hm(t)}` : g === 1 ? `어제 ${hm(t)}` : `${d.getMonth() + 1}/${d.getDate()} ${hm(t)}`;
+  }
+  const sentText = t => (t > 0 ? `${clock(t)} 보냄` : '아직 안 보냄');
+  const durText = ms => { if (!ms) return ''; const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+
+  // ---------- 알림 ----------
+
+  let noticeTimer = 0;
+  function notice(msg) {
+    const n = $('notice');
+    n.textContent = msg; n.hidden = false;
+    clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(() => { n.hidden = true; }, 2500);
+  }
+  function warn(msg) { $('warn').textContent = msg || ''; $('warn').hidden = !msg; }
+
+  function renderStatus() {
+    const s = $('status');
+    s.classList.toggle('error', !!S.error);
+    if (S.error) s.textContent = S.error;
+    else if (!S.file) s.textContent = S.note || '연결 안 됨';
+    else s.textContent = `${S.file.name} · ${S.lastSync ? clock(S.lastSync) + ' 맞춤' : '읽는 중'}`;
+    $('connect').hidden = !S.action;
+    if (S.action) $('connect').textContent = S.action.label;
+    $('new').disabled = !S.file;
+  }
+
+  // ---------- 파일 ----------
+
+  /** 파일이 없어졌거나 권한이 끊겼을 때: 연결 방식(adapter)이 다시 고르게 합니다 */
+  function handleError(e, prefix = '') {
+    S.error = prefix + (e.message || String(e));
+    // 연결 방식이 알아서 처리할 오류 (NO_FILE: 파일 다시 고르기, LOGIN: 다시 로그인)
+    if (e && e.code && adapter.onError) adapter.onError(e, ctx);
+    renderStatus();
+  }
+
+  /** fileLike = { name, read(), changedSince(), saveMerged() } (PC: DriveFile, 웹: ApiFile) */
+  async function open(fileLike) {
+    S.file = fileLike; S.action = null; S.note = ''; S.error = '';
+    try {
+      const { doc, modified } = await S.file.read();
+      S.data = doc ? { messages: doc.messages, categories: doc.categories, purged: doc.purged } : { messages: [], categories: [], purged: {} };
+      S.files = doc ? doc.files : {};
+      S.modified = modified; S.lastSync = Date.now();
+      if (S.tab === null) S.tab = live().some(m => m.fav) ? 'fav' : 'all';
+    } catch (e) { renderAll(); return handleError(e); }
+    renderAll();
+  }
+
+  /** 지금 내용을 드라이브 파일에 합쳐 저장 (차례대로 하나씩) */
+  function persist() {
+    S.saving = S.saving.then(async () => {
+      if (!S.file) return;
+      try {
+        const r = await S.file.saveMerged({ ...S.data, files: S.files }, Date.now());
+        // 저장하는 동안 화면에서 또 바뀐 것(다음 저장 차례)을 잃지 않게 지금 내용 쪽을 남기며 합칩니다
+        S.data = M.merge(S.data, r.data, Date.now());
+        S.files = { ...r.files, ...S.files };
+        S.modified = r.modified; S.lastSync = Date.now(); S.error = '';
+      } catch (e) {
+        handleError({ code: e.code, message: (e.message || e) + ' (내용은 화면에 남아 있고, 다음 저장 때 다시 시도해요)' }, '저장하지 못했어요: ');
+      }
+      renderStatus(); renderList();
+    });
+    return S.saving;
+  }
+
+  /** 폰에서 바뀐 내용 받기 */
+  async function pull() {
+    if (!S.file) return;
+    await S.saving;
+    try {
+      if (!(await S.file.changedSince(S.modified))) return;
+      const { doc, modified } = await S.file.read();
+      if (doc) {
+        const editing = S.dirty && S.draft && S.draft.original ? S.data.messages.find(m => m.id === S.draft.original.id) : null;
+        S.data = M.merge(S.data, doc, Date.now());
+        S.files = { ...doc.files, ...S.files };
+        if (editing) {
+          const now = S.data.messages.find(m => m.id === editing.id);
+          if (!now || now.modified !== editing.modified) warn('폰에서도 이 메시지를 고쳤어요. 저장하면 이 화면 내용이 남아요.');
+        }
+      }
+      S.modified = modified; S.lastSync = Date.now(); S.error = '';
+      renderStatus(); renderList();
+      if (!S.dirty) renderEditor();
+      // 파일에 아직 안 들어간 변경(저장 실패했던 것 등)이 있으면 바로 씁니다
+      if (!doc || C.fingerprint(S.data) !== C.fingerprint(doc)) persist();
+    } catch (e) { handleError(e); }
+  }
+
+  // ---------- 데이터 고치기 ----------
+
+  const live = () => S.data.messages.filter(m => !m.deletedAt);
+  const trashed = () => S.data.messages.filter(m => m.deletedAt);
+  const find = id => S.data.messages.find(m => m.id === id);
+
+  function patch(id, f) {
+    S.data = { ...S.data, messages: S.data.messages.map(m => (m.id === id ? f(m) : m)) };
+    renderList(); persist();
+  }
+  const toggleFav = m => patch(m.id, x => ({ ...x, fav: !x.fav, modified: Date.now() }));
+
+  function trash(m) {
+    if (S.sel === m.id) { S.sel = null; S.draft = null; S.dirty = false; renderEditor(); }
+    const now = Date.now();
+    patch(m.id, x => ({ ...x, deletedAt: now, modified: now }));
+    notice('휴지통으로 보냈어요');
+  }
+  function restore(m) { patch(m.id, x => ({ ...x, deletedAt: 0, modified: Date.now() })); notice('되살렸어요'); }
+  function purge(m) {
+    if (!confirm(`'${m.title}'을(를) 완전히 지울까요? 되돌릴 수 없어요.`)) return;
+    const now = Date.now();
+    S.data = { ...S.data, messages: S.data.messages.filter(x => x.id !== m.id), purged: { ...S.data.purged, [m.id]: now } };
+    renderList(); persist(); notice('완전히 지웠어요');
+  }
+
+  function duplicate(m) {
+    const now = Date.now();
+    const parts = (m.parts || []).map(p => {
+      let att = p.att;
+      if (att) {
+        const data = S.files[att.file];
+        if (!data) att = null;
+        else {
+          const id = C.newId(), ext = att.file.includes('.') ? att.file.slice(att.file.lastIndexOf('.')) : '';
+          att = { ...att, id, file: id + ext };
+          S.files = { ...S.files, [att.file]: data };
+        }
+      }
+      return { ...p, id: C.newId(), att };
+    });
+    const copy = { ...m, id: C.newId(), title: `${m.title} (복사)`, fav: false, lastUsed: 0, created: now, modified: now, deletedAt: 0, parts };
+    S.data = { ...S.data, messages: [...S.data.messages, copy] };
+    persist();
+    select(copy.id, true);
+    notice('복제했어요');
+  }
+
+  async function copyText(m) {
+    const t = M.bodyOf(m);
+    if (!t) return notice('복사할 글이 없어요');
+    try { await navigator.clipboard.writeText(t); notice('글을 복사했어요'); } catch (e) { notice('복사하지 못했어요'); }
+  }
+
+  // ---------- 편집 ----------
+
+  function draftOf(m) {
+    if (!m) return { original: null, title: '', tags: [], body: '', links: [], images: [], voice: null, newFiles: {} };
+    const parts = m.parts || [];
+    return {
+      original: m,
+      title: m.title, tags: [...m.tags],
+      body: parts.filter(p => p.kind === 'TEXT' && p.text.trim()).map(p => p.text.trim()).join('\n\n'),
+      links: parts.filter(p => p.kind === 'LINK' && p.text.trim()).map(p => p.text.trim()),
+      images: parts.filter(p => p.kind === 'IMAGE' && p.att).map(p => p.att),
+      voice: (parts.find(p => p.kind === 'VOICE' && p.att) || {}).att || null,
+      newFiles: {},
+    };
+  }
+
+  /** 저장하지 않은 내용이 있으면 물어봅니다. 계속해도 되면 true */
+  function leaveOk() {
+    if (!S.dirty) return true;
+    if (!confirm('저장하지 않은 내용이 있어요. 버릴까요?')) return false;
+    S.dirty = false; warn('');
+    return true;
+  }
+
+  function select(id, force) {
+    if (!force && id === S.sel) return;
+    if (!force && !leaveOk()) return;
+    S.sel = id; S.dirty = false; warn('');
+    S.draft = id === 'new' ? draftOf(null) : draftOf(find(id));
+    renderList(); renderEditor();
+  }
+
+  function touch() { S.dirty = true; }
+
+  function buildParts(d) {
+    const out = [];
+    if (d.body.trim()) out.push({ id: C.newId(), kind: 'TEXT', text: d.body.trim(), att: null, delaySec: 0 });
+    d.links.map(M.normalizeLink).filter(Boolean).forEach(t => out.push({ id: C.newId(), kind: 'LINK', text: t, att: null, delaySec: 0 }));
+    d.images.forEach(a => out.push({ id: C.newId(), kind: 'IMAGE', text: '', att: a, delaySec: 0 }));
+    if (d.voice) out.push({ id: C.newId(), kind: 'VOICE', text: '', att: d.voice, delaySec: 0 });
+    return out;
+  }
+
+  function save() {
+    const d = S.draft;
+    const parts = buildParts(d);
+    if (!d.original && !d.title.trim() && !d.tags.length && !parts.length) return notice('적은 내용이 없어요');
+    const first = d.body.trim().split('\n').find(l => l.trim());
+    const title = d.title.trim() || (first ? first.trim().slice(0, 20) : '제목 없음');
+    const now = Date.now();
+    const base = find(d.original && d.original.id) || d.original;
+    const m = base
+      ? { ...base, title, tags: [...d.tags], parts, modified: now }
+      : { id: C.newId(), title, categoryId: '', tags: [...d.tags], parts, fav: false, lastUsed: 0, created: now, modified: now, deletedAt: 0 };
+    S.files = { ...S.files, ...d.newFiles };
+    S.data = { ...S.data, messages: base ? S.data.messages.map(x => (x.id === m.id ? m : x)) : [...S.data.messages, m] };
+    S.dirty = false; warn('');
+    if (S.tab === 'trash') S.tab = 'all';
+    persist();
+    select(m.id, true);
+    notice('저장했어요');
+  }
+
+  function addTags(text) { S.draft.tags = M.addTags(S.draft.tags, text); }
+
+  function readBase64(file) {
+    return new Promise((ok, no) => {
+      const r = new FileReader();
+      r.onload = () => ok(String(r.result).split(',')[1] || '');
+      r.onerror = () => no(r.error);
+      r.readAsDataURL(file);
+    });
+  }
+  function durationOf(file) {
+    return new Promise(ok => {
+      const a = new Audio(), url = URL.createObjectURL(file);
+      const done = v => { URL.revokeObjectURL(url); ok(v); };
+      a.onloadedmetadata = () => done(isFinite(a.duration) ? Math.round(a.duration * 1000) : 0);
+      a.onerror = () => done(0);
+      setTimeout(() => done(0), 5000);
+      a.src = url;
+    });
+  }
+
+  async function addFiles(list, kind) {
+    const allowed = kind === 'IMAGE' ? C.IMAGE_EXT : C.VOICE_EXT;
+    for (const file of list) {
+      const ext = file.name.includes('.') ? file.name.slice(file.name.lastIndexOf('.') + 1).toLowerCase() : '';
+      if (!allowed.includes(ext)) { notice(`이 파일은 붙일 수 없어요 (${allowed.slice(0, 4).join('·')}…)`); continue; }
+      const id = C.newId();
+      const att = {
+        id, kind, file: `${id}.${ext}`, name: file.name, mime: C.mimeOf(ext) || file.type, size: file.size,
+        durationMs: kind === 'VOICE' ? await durationOf(file) : 0,
+      };
+      S.draft.newFiles[att.file] = await readBase64(file);
+      if (kind === 'IMAGE') S.draft.images.push(att); else S.draft.voice = att;
+      touch();
+    }
+    renderEditor();
+  }
+
+  const dataUrl = att => {
+    const b = S.draft.newFiles[att.file] || S.files[att.file];
+    return b ? `data:${att.mime || 'application/octet-stream'};base64,${b}` : '';
+  };
+
+  // ---------- 그리기 ----------
+
+  function renderTabs() {
+    $('n-fav').textContent = live().filter(m => m.fav).length;
+    $('n-all').textContent = live().length;
+    $('n-trash').textContent = trashed().length;
+    $('tab-fav').setAttribute('aria-selected', S.tab === 'fav');
+    $('tab-all').setAttribute('aria-selected', S.tab === 'all');
+    $('tab-trash').setAttribute('aria-selected', S.tab === 'trash');
+  }
+
+  function matches(m) {
+    const q = S.query.trim().toLowerCase();
+    if (!q) return true;
+    return [m.title, m.tags.join(' '), M.bodyOf(m)].join('\n').toLowerCase().includes(q);
+  }
+
+  function counts(m) {
+    const parts = m.parts || [];
+    const img = parts.filter(p => p.kind === 'IMAGE').length, voice = parts.some(p => p.kind === 'VOICE'), link = parts.filter(p => p.kind === 'LINK').length;
+    return [img ? `사진 ${img}장` : '', voice ? '음성' : '', link ? `링크 ${link}개` : ''].filter(Boolean).join(' · ');
+  }
+
+  function renderList() {
+    renderTabs();
+    const el = $('list');
+    if (!S.file) { el.innerHTML = '<div class="empty">드라이브 파일을 연결하면 메시지가 보여요</div>'; return; }
+    if (S.tab === 'trash') {
+      const list = trashed().filter(matches).sort((a, b) => b.deletedAt - a.deletedAt);
+      el.innerHTML = list.length ? '' : '<div class="empty">휴지통이 비어 있어요</div>';
+      const now = Date.now();
+      for (const m of list) {
+        const c = document.createElement('div');
+        c.className = 'card';
+        c.innerHTML = `<div class="body" style="padding-left:12px"><div class="title">${esc(m.title)}</div>
+          <div class="days">${M.daysLeft(m.deletedAt, now)}일 남음</div>
+          <div class="row-actions"><button class="btn secondary" data-a="restore">되살리기</button><button class="btn danger" data-a="purge">완전 삭제</button></div></div>`;
+        c.querySelector('[data-a=restore]').onclick = () => restore(m);
+        c.querySelector('[data-a=purge]').onclick = () => purge(m);
+        el.appendChild(c);
+      }
+      return;
+    }
+    const base = S.tab === 'fav' ? live().filter(m => m.fav) : live();
+    const list = M.sorted(base).filter(matches);
+    if (!list.length) {
+      el.innerHTML = `<div class="empty">${!live().length ? '아직 메시지가 없어요. 오른쪽 위 \'새 메시지\'로 적어 보세요' : S.query ? '찾는 메시지가 없어요' : '즐겨찾기한 메시지가 아직 없어요. 카드의 별을 누르면 여기 모여요'}</div>`;
+      return;
+    }
+    el.innerHTML = '';
+    for (const m of list) {
+      const c = document.createElement('div');
+      c.className = 'card' + (S.sel === m.id ? ' sel' : '');
+      const preview = M.bodyOf(m).replace(/\n\s*\n+/g, '\n');
+      c.innerHTML = `<button class="star" aria-pressed="${m.fav}" aria-label="${esc(m.title)} 즐겨찾기">${m.fav ? '★' : '☆'}</button>
+        <button class="body" aria-label="${esc(m.title)} 편집"><div class="title">${esc(m.title)}</div>
+        <div class="meta">${sentText(m.lastUsed)}</div>
+        ${preview ? `<div class="preview">${esc(preview)}</div>` : ''}
+        ${counts(m) ? `<div class="chips">${counts(m)}</div>` : ''}</button>`;
+      c.querySelector('.star').onclick = () => toggleFav(m);
+      c.querySelector('.body').onclick = () => select(m.id);
+      el.appendChild(c);
+    }
+  }
+
+  function renderEditor() {
+    const el = $('editor');
+    const d = S.draft;
+    if (!S.file || !d) {
+      el.innerHTML = `<div class="empty">${S.file ? '왼쪽에서 메시지를 고르거나 \'새 메시지\'를 눌러 주세요' : (S.action ? `오른쪽 위 '${esc(S.action.label)}'을 눌러 주세요` : '연결하는 중이에요')}</div>`;
+      return;
+    }
+    const isNew = !d.original;
+    el.innerHTML = `<div class="ed">
+      <h2>${isNew ? '새 메시지' : '메시지 편집'}</h2>
+      <label class="label" for="f-title">제목</label>
+      <input id="f-title" class="field" value="${esc(d.title)}" placeholder="비워 두면 내용 첫 줄로">
+      <span class="label">태그</span>
+      <div class="tags">${d.tags.map((t, i) => `<span class="tag">${esc(t)}<button data-i="${i}" aria-label="${esc(t)} 태그 빼기">×</button></span>`).join('')}
+        <input id="f-tag" class="field" placeholder="쉼표로 여러 개, Enter로 넣기"></div>
+      <label class="label" for="f-body">내용</label>
+      <textarea id="f-body" class="field">${esc(d.body)}</textarea>
+      <span class="label">링크</span>
+      <div class="links">${d.links.map((l, i) => `<div class="link-row"><input class="field" data-i="${i}" value="${esc(l)}" placeholder="https://" aria-label="링크 ${i + 1}"><button class="btn danger" data-del="${i}">빼기</button></div>`).join('')}</div>
+      <button class="link-btn" id="add-link">링크 추가</button>
+      <span class="label">사진</span>
+      <div class="thumbs">${d.images.map((a, i) => { const u = dataUrl(a); return `<div class="thumb">${u ? `<img src="${u}" alt="${esc(a.name)}">` : `<div class="missing">파일 없음</div>`}<button class="x" data-img="${i}" aria-label="${esc(a.name)} 빼기">×</button></div>`; }).join('')}
+        <button class="link-btn" id="add-image">사진 추가</button></div>
+      <span class="label">음성</span>
+      <div class="voice">${d.voice ? `${dataUrl(d.voice) ? `<audio controls src="${dataUrl(d.voice)}"></audio>` : '<span class="name">파일 없음</span>'}
+        <span class="name">${esc(d.voice.name)}${d.voice.durationMs ? ' · ' + durText(d.voice.durationMs) : ''}</span>
+        <button class="btn secondary" id="voice-change">바꾸기</button><button class="btn danger" id="voice-del">빼기</button>`
+        : '<button class="link-btn" id="add-voice">음성 붙이기</button>'}</div>
+      <p class="hint">카톡·채널은 사진과 음성이 먼저 가고, 글과 링크가 바로 이어서 가요. 문자는 한 번에 가요</p>
+      <div class="actions">
+        ${isNew ? '' : '<button class="btn secondary" id="act-copy">복사</button><button class="btn secondary" id="act-dup">복제</button><button class="btn danger" id="act-trash">휴지통으로</button>'}
+        <span class="spacer"></span>
+        <button class="btn quiet" id="act-cancel">${S.dirty ? '되돌리기' : '닫기'}</button>
+        <button class="btn primary" id="act-save">저장</button>
+      </div></div>`;
+
+    const q = s => el.querySelector(s);
+    q('#f-title').oninput = e => { d.title = e.target.value; touch(); };
+    q('#f-body').oninput = e => { d.body = e.target.value; touch(); };
+    const tagIn = q('#f-tag');
+    const commitTag = () => { if (tagIn.value.trim()) { addTags(tagIn.value); tagIn.value = ''; touch(); renderEditor(); el.querySelector('#f-tag').focus(); } };
+    tagIn.onkeydown = e => { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); commitTag(); } };
+    tagIn.onblur = () => { if (tagIn.value.trim()) { addTags(tagIn.value); tagIn.value = ''; touch(); renderEditor(); } };
+    el.querySelectorAll('.tag button').forEach(b => { b.onclick = () => { d.tags.splice(+b.dataset.i, 1); touch(); renderEditor(); }; });
+    el.querySelectorAll('.link-row input').forEach(i => { i.oninput = () => { d.links[+i.dataset.i] = i.value; touch(); }; });
+    el.querySelectorAll('[data-del]').forEach(b => { b.onclick = () => { d.links.splice(+b.dataset.del, 1); touch(); renderEditor(); }; });
+    q('#add-link').onclick = () => { d.links.push(''); renderEditor(); const all = el.querySelectorAll('.link-row input'); all[all.length - 1].focus(); };
+    el.querySelectorAll('[data-img]').forEach(b => { b.onclick = () => { d.images.splice(+b.dataset.img, 1); touch(); renderEditor(); }; });
+    q('#add-image').onclick = () => $('pick-image').click();
+    if (q('#add-voice')) q('#add-voice').onclick = () => $('pick-voice').click();
+    if (q('#voice-change')) q('#voice-change').onclick = () => $('pick-voice').click();
+    if (q('#voice-del')) q('#voice-del').onclick = () => { d.voice = null; touch(); renderEditor(); };
+    const cur = d.original && find(d.original.id);
+    if (q('#act-copy')) q('#act-copy').onclick = () => copyText(cur || d.original);
+    if (q('#act-dup')) q('#act-dup').onclick = () => { if (leaveOk()) duplicate(cur || d.original); };
+    if (q('#act-trash')) q('#act-trash').onclick = () => { if (leaveOk()) trash(cur || d.original); };
+    q('#act-cancel').onclick = () => {
+      if (S.dirty) { if (!leaveOk()) return; S.draft = draftOf(cur || null); if (!cur) { S.sel = null; S.draft = null; } renderEditor(); renderList(); }
+      else { S.sel = null; S.draft = null; renderEditor(); renderList(); }
+    };
+    q('#act-save').onclick = save;
+  }
+
+  function renderAll() { renderStatus(); renderList(); renderEditor(); }
+
+  // ---------- 시작 ----------
+
+  /** 연결 방식이 화면에 쓰는 것들 */
+  const ctx = {
+    open,
+    /** 위쪽 버튼 하나와 상태 글. label 이 없으면 버튼을 숨김 */
+    setAction(label, run, note = '') { S.action = label ? { label, run } : null; S.note = note; S.error = ''; renderStatus(); },
+    setError(msg) { S.error = msg; renderStatus(); },
+    /** 지금 파일을 닫음 (화면 내용은 남김) */
+    close() { S.file = null; renderStatus(); },
+    blocked() { $('blocked').hidden = false; },
+    /** 다시 로그인한 뒤: 밀린 변경 저장 + 새 내용 받기 */
+    retry() { persist().then(pull); },
+  };
+
+  /** PC판 연결 방식: 드라이브 앱 폴더의 파일을 File System Access API 로 */
+  const pcAdapter = {
+    async start(c) {
+      if (!('showOpenFilePicker' in window)) return c.blocked();
+      const h = await F.savedHandle();
+      if (!h) return c.setAction('드라이브 파일 연결', () => this.connect(c));
+      if ((await F.ensurePermission(h, false)) === 'granted') return c.open(new F.DriveFile(h));
+      c.setAction('다시 열기', () => this.reopen(c, h), '드라이브 파일 권한을 다시 받아야 해요');
+    },
+    async connect(c) {
+      try {
+        const h = await F.pickFile();
+        if ((await F.ensurePermission(h, true)) !== 'granted') return c.setError('파일 수정을 허용해야 연결돼요');
+        await F.rememberHandle(h);
+        await c.open(new F.DriveFile(h));
+      } catch (e) {
+        if (e && e.name === 'AbortError') return;
+        c.setError('연결하지 못했어요: ' + (e.message || e));
+      }
+    },
+    async reopen(c, h) {
+      try {
+        if ((await F.ensurePermission(h, true)) === 'granted') await c.open(new F.DriveFile(h));
+        else c.setError('파일 수정을 허용해야 열 수 있어요');
+      } catch (e) { c.setError('열지 못했어요: ' + (e.message || e)); }
+    },
+  };
+
+  const adapter = globalThis.MTAdapter || pcAdapter;
+
+  function setTab(t) {
+    if (S.tab === t) return;
+    S.tab = t; renderList();
+  }
+
+  async function start() {
+    $('connect').onclick = () => S.action && S.action.run();
+    $('new').onclick = () => select('new');
+    $('tab-fav').onclick = () => setTab('fav');
+    $('tab-all').onclick = () => setTab('all');
+    $('tab-trash').onclick = () => setTab('trash');
+    $('search').oninput = e => { S.query = e.target.value; renderList(); };
+    $('pick-image').onchange = e => { addFiles([...e.target.files], 'IMAGE'); e.target.value = ''; };
+    $('pick-voice').onchange = e => { addFiles([...e.target.files].slice(0, 1), 'VOICE'); e.target.value = ''; };
+    window.addEventListener('beforeunload', e => { if (S.dirty) { e.preventDefault(); e.returnValue = ''; } });
+    window.addEventListener('focus', pull);
+    setInterval(() => { if (document.visibilityState === 'visible') pull(); }, 30000);
+    renderAll();
+    try { await adapter.start(ctx); } catch (e) { ctx.setError(e.message || String(e)); }
+  }
+
+  start();
+})();
+</script>
+</body>
+</html>
