@@ -49,6 +49,18 @@ button { cursor: pointer; }
 .seg button[aria-selected="true"] { background: var(--primary); color: #fff; font-weight: 500; }
 .seg .n { font-variant-numeric: tabular-nums; opacity: .8; margin-left: 4px; }
 
+.cats { display: flex; gap: 8px; align-items: center; overflow-x: auto; flex: none; padding-bottom: 4px; scrollbar-width: thin; scroll-behavior: smooth; }
+.chip { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 20px; border: 1px solid var(--hair2); background: var(--card); color: var(--text); white-space: nowrap; }
+.chip:hover { background: var(--sunken); }
+.chip[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 500; }
+.chip .dot { width: 8px; height: 8px; border-radius: 4px; }
+.chip .n { font-variant-numeric: tabular-nums; opacity: .8; }
+.cats .link-btn { flex: none; white-space: nowrap; }
+.menu { position: fixed; z-index: 10; background: var(--card); border-radius: 12px; box-shadow: 0 6px 24px rgba(38,40,43,.18); padding: 4px; display: flex; flex-direction: column; min-width: 180px; }
+.menu button { min-height: 44px; border: 0; background: transparent; text-align: left; padding: 0 14px; border-radius: 8px; }
+.menu button:hover, .menu button:focus-visible { background: var(--sunken); }
+.menu button.danger { color: var(--delete); }
+
 .field { width: 100%; min-height: 48px; padding: 0 14px; border: 1px solid var(--field); border-radius: 12px; background: var(--card); }
 textarea.field { padding: 12px 14px; resize: vertical; min-height: 200px; line-height: 1.6; }
 
@@ -110,6 +122,7 @@ textarea.field { padding: 12px 14px; resize: vertical; min-height: 200px; line-h
       <button id="tab-fav" role="tab">즐겨찾기 <span class="n" id="n-fav">0</span></button>
       <button id="tab-all" role="tab">전체 <span class="n" id="n-all">0</span></button>
     </div>
+    <div id="cats" class="cats" role="group" aria-label="카테고리" hidden></div>
     <input id="search" class="field" type="search" placeholder="제목·태그·내용에서 찾기" aria-label="검색">
     <div id="list" class="list"></div>
     <button id="tab-trash" class="trash-link">휴지통 <span id="n-trash">0</span></button>
@@ -627,6 +640,7 @@ globalThis.MTWebConfig = {
     lastSync: 0,
     error: '',
     tab: null,           // 'fav' | 'all' | 'trash'
+    cat: null,           // 전체 칸에서 고른 카테고리: null = 모두, '' = 분류 없음
     query: '',
     sel: null,           // 고른 메시지 id, 'new' = 새 메시지
     draft: null,         // 편집 중인 내용
@@ -750,6 +764,120 @@ globalThis.MTWebConfig = {
     S.data = { ...S.data, messages: S.data.messages.map(m => (m.id === id ? f(m) : m)) };
     renderList(); persist();
   }
+  // 카테고리 (폰 Store.kt 와 같은 규칙)
+  const COLORS = ['#F2C4B0', '#A9C8EA', '#C9B8EE', '#A8DCC3', '#F1D98B', '#E8B4C8', '#C8C6C1'];
+  const liveCats = () => (S.data.categories || []).filter(c => !c.deletedAt).sort((a, b) => a.order - b.order);
+  const uncategorized = m => !liveCats().some(c => c.id === m.categoryId);
+  function setCats(f) { S.data = { ...S.data, categories: f(S.data.categories || []) }; renderList(); if (!S.dirty) renderEditor(); persist(); }
+  function addCategory() {
+    const name = (prompt('새 카테고리 이름', '') || '').trim();
+    if (!name) return;
+    if (liveCats().some(c => c.name === name)) return notice(`'${name}' 카테고리가 이미 있어요`);
+    const cats = liveCats(), now = Date.now();
+    const c = { id: 'c-' + C.newId(), name, color: COLORS[cats.length % COLORS.length], order: cats.length ? Math.max(...cats.map(x => x.order)) + 1 : 0, modified: now, deletedAt: 0 };
+    S.cat = c.id;
+    setCats(list => [...list, c]);
+    notice(`'${name}' 카테고리를 만들었어요`);
+  }
+  function renameCategory(c) {
+    const name = (prompt('카테고리 이름', c.name) || '').trim();
+    if (!name || name === c.name) return;
+    setCats(list => list.map(x => (x.id === c.id ? { ...x, name, modified: Date.now() } : x)));
+  }
+  function moveCategory(c, dir) {
+    const ids = liveCats().map(x => x.id), i = ids.indexOf(c.id), j = i + dir;
+    if (j < 0 || j >= ids.length) return;
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+    const now = Date.now();
+    setCats(list => list.map(x => { const k = ids.indexOf(x.id); return k >= 0 && x.order !== k ? { ...x, order: k, modified: now } : x; }));
+  }
+  function deleteCategory(c) {
+    const n = live().filter(m => m.categoryId === c.id).length;
+    if (!confirm(`'${c.name}' 카테고리를 지울까요?\n${n ? `안에 있는 메시지 ${n}개는 지우지 않고 '분류 없음'으로 옮겨요.` : '빈 카테고리예요.'}`)) return;
+    const now = Date.now();
+    if (S.cat === c.id) S.cat = null;
+    setCats(list => list.map(x => (x.id === c.id ? { ...x, deletedAt: now, modified: now } : x)));
+    notice('카테고리를 지웠어요');
+  }
+
+  /** 카테고리 칩 메뉴 (오른쪽 클릭 · 길게 누르기 · Shift+F10) */
+  function catMenu(c, x, y) {
+    closeMenu();
+    const cats = liveCats(), i = cats.findIndex(k => k.id === c.id);
+    const items = [['이름 바꾸기', () => renameCategory(c)]];
+    if (i > 0) items.push(['왼쪽으로 옮기기', () => moveCategory(c, -1)]);
+    if (i < cats.length - 1) items.push(['오른쪽으로 옮기기', () => moveCategory(c, 1)]);
+    items.push(['카테고리 지우기', () => deleteCategory(c), 'danger']);
+    const m = document.createElement('div');
+    m.className = 'menu'; m.id = 'cat-menu'; m.setAttribute('role', 'menu'); m.setAttribute('aria-label', c.name);
+    for (const [label, run, cls] of items) {
+      const b = document.createElement('button');
+      b.textContent = label; b.setAttribute('role', 'menuitem'); if (cls) b.className = cls;
+      b.onclick = () => { closeMenu(); run(); };
+      m.appendChild(b);
+    }
+    document.body.appendChild(m);
+    m.style.left = Math.min(x, innerWidth - m.offsetWidth - 8) + 'px';
+    m.style.top = Math.min(y, innerHeight - m.offsetHeight - 8) + 'px';
+    m.querySelector('button').focus();
+    m.onkeydown = e => { if (e.key === 'Escape') closeMenu(); };
+    setTimeout(() => document.addEventListener('pointerdown', outside), 0);
+  }
+  function outside(e) { const m = $('cat-menu'); if (m && !m.contains(e.target)) closeMenu(); }
+  function closeMenu() { const m = $('cat-menu'); if (m) m.remove(); document.removeEventListener('pointerdown', outside); }
+
+  /** 칩 하나 */
+  function chip(label, count, on, color, onClick, onMenu) {
+    const b = document.createElement('button');
+    b.className = 'chip'; b.setAttribute('aria-pressed', on);
+    b.innerHTML = `${color ? `<span class="dot" style="background:${esc(color)}" aria-hidden="true"></span>` : ''}${esc(label)}${count != null ? ` <span class="n">${count}</span>` : ''}`;
+    b.setAttribute('aria-label', `${label}${count != null ? ` ${count}개` : ''}${onMenu ? ', 오른쪽 클릭하면 메뉴' : ''}`);
+    if (onMenu) b.title = '오른쪽 클릭하면 이름 바꾸기 · 옮기기 · 지우기';
+    b.onclick = onClick;
+    if (onMenu) {
+      b.oncontextmenu = e => { e.preventDefault(); onMenu(e.clientX, e.clientY); };
+      b.onkeydown = e => { if ((e.shiftKey && e.key === 'F10') || e.key === 'ContextMenu') { e.preventDefault(); const r = b.getBoundingClientRect(); onMenu(r.left, r.bottom + 4); } };
+      let t = 0;
+      b.addEventListener('touchstart', e => { const p = e.touches[0]; t = setTimeout(() => { t = -1; onMenu(p.clientX, p.clientY); }, 550); }, { passive: true });
+      b.addEventListener('touchend', e => { if (t === -1) e.preventDefault(); else clearTimeout(t); t = 0; });
+      b.addEventListener('touchmove', () => { if (t > 0) clearTimeout(t); t = 0; }, { passive: true });
+    }
+    return b;
+  }
+
+  /** 세로 휠로도 옆으로 넘어가게 + 고른 칩이 보이게 */
+  function sideScroll(row) {
+    row.onwheel = e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && row.scrollWidth > row.clientWidth) { e.preventDefault(); row.scrollLeft += e.deltaY; } };
+    const on = row.querySelector('[aria-pressed="true"]');
+    if (on && (on.offsetLeft + on.offsetWidth > row.scrollLeft + row.clientWidth || on.offsetLeft < row.scrollLeft)) {
+      row.style.scrollBehavior = 'auto'; row.scrollLeft = on.offsetLeft - 16; row.style.scrollBehavior = '';
+    }
+  }
+
+  function renderCats() {
+    const el = $('cats');
+    const show = !!S.file && S.tab === 'all';
+    el.hidden = !show;
+    if (!show) return;
+    const cats = liveCats(), all = live();
+    if (S.cat && !cats.some(c => c.id === S.cat)) S.cat = null;
+    const noCat = cats.length ? all.filter(uncategorized).length : 0;
+    if (S.cat === '' && !noCat) S.cat = null;
+    const keep = el.scrollLeft;
+    el.innerHTML = '';
+    el.appendChild(chip('모두', all.length, S.cat === null, null, () => { S.cat = null; renderList(); }));
+    for (const c of cats) {
+      el.appendChild(chip(c.name, all.filter(m => m.categoryId === c.id).length, S.cat === c.id, c.color,
+        () => { S.cat = S.cat === c.id ? null : c.id; renderList(); }, (x, y) => catMenu(c, x, y)));
+    }
+    if (noCat) el.appendChild(chip('분류 없음', noCat, S.cat === '', null, () => { S.cat = S.cat === '' ? null : ''; renderList(); }));
+    const add = document.createElement('button');
+    add.className = 'link-btn'; add.textContent = '카테고리 추가'; add.onclick = addCategory;
+    el.appendChild(add);
+    el.style.scrollBehavior = 'auto'; el.scrollLeft = keep; el.style.scrollBehavior = '';
+    sideScroll(el);
+  }
+
   const toggleFav = m => patch(m.id, x => ({ ...x, fav: !x.fav, modified: Date.now() }));
 
   function trash(m) {
@@ -797,11 +925,11 @@ globalThis.MTWebConfig = {
   // ---------- 편집 ----------
 
   function draftOf(m) {
-    if (!m) return { original: null, title: '', tags: [], body: '', links: [], images: [], voice: null, newFiles: {} };
+    if (!m) return { original: null, title: '', categoryId: S.tab === 'all' && S.cat ? S.cat : '', tags: [], body: '', links: [], images: [], voice: null, newFiles: {} };
     const parts = m.parts || [];
     return {
       original: m,
-      title: m.title, tags: [...m.tags],
+      title: m.title, categoryId: m.categoryId || '', tags: [...m.tags],
       body: parts.filter(p => p.kind === 'TEXT' && p.text.trim()).map(p => p.text.trim()).join('\n\n'),
       links: parts.filter(p => p.kind === 'LINK' && p.text.trim()).map(p => p.text.trim()),
       images: parts.filter(p => p.kind === 'IMAGE' && p.att).map(p => p.att),
@@ -846,8 +974,8 @@ globalThis.MTWebConfig = {
     const now = Date.now();
     const base = find(d.original && d.original.id) || d.original;
     const m = base
-      ? { ...base, title, tags: [...d.tags], parts, modified: now }
-      : { id: C.newId(), title, categoryId: '', tags: [...d.tags], parts, fav: false, lastUsed: 0, created: now, modified: now, deletedAt: 0 };
+      ? { ...base, title, categoryId: d.categoryId, tags: [...d.tags], parts, modified: now }
+      : { id: C.newId(), title, categoryId: d.categoryId, tags: [...d.tags], parts, fav: false, lastUsed: 0, created: now, modified: now, deletedAt: 0 };
     S.files = { ...S.files, ...d.newFiles };
     S.data = { ...S.data, messages: base ? S.data.messages.map(x => (x.id === m.id ? m : x)) : [...S.data.messages, m] };
     S.dirty = false; warn('');
@@ -925,6 +1053,7 @@ globalThis.MTWebConfig = {
 
   function renderList() {
     renderTabs();
+    renderCats();
     const el = $('list');
     if (!S.file) { el.innerHTML = '<div class="empty">드라이브 파일을 연결하면 메시지가 보여요</div>'; return; }
     if (S.tab === 'trash') {
@@ -943,10 +1072,11 @@ globalThis.MTWebConfig = {
       }
       return;
     }
-    const base = S.tab === 'fav' ? live().filter(m => m.fav) : live();
+    const inCat = S.cat === null ? live() : S.cat === '' ? live().filter(uncategorized) : live().filter(m => m.categoryId === S.cat);
+    const base = S.tab === 'fav' ? live().filter(m => m.fav) : inCat;
     const list = M.sorted(base).filter(matches);
     if (!list.length) {
-      el.innerHTML = `<div class="empty">${!live().length ? '아직 메시지가 없어요. 오른쪽 위 \'새 메시지\'로 적어 보세요' : S.query ? '찾는 메시지가 없어요' : '즐겨찾기한 메시지가 아직 없어요. 카드의 별을 누르면 여기 모여요'}</div>`;
+      el.innerHTML = `<div class="empty">${!live().length ? '아직 메시지가 없어요. 오른쪽 위 \'새 메시지\'로 적어 보세요' : S.query ? '찾는 메시지가 없어요' : S.tab === 'all' ? '이 카테고리에 메시지가 없어요. 메시지를 열어 카테고리를 고르면 여기 모여요' : '즐겨찾기한 메시지가 아직 없어요. 카드의 별을 누르면 여기 모여요'}</div>`;
       return;
     }
     el.innerHTML = '';
@@ -977,6 +1107,8 @@ globalThis.MTWebConfig = {
       <h2>${isNew ? '새 메시지' : '메시지 편집'}</h2>
       <label class="label" for="f-title">제목</label>
       <input id="f-title" class="field" value="${esc(d.title)}" placeholder="비워 두면 내용 첫 줄로">
+      <span class="label" id="l-cat">카테고리</span>
+      <div class="cats" id="f-cats" role="group" aria-labelledby="l-cat"></div>
       <span class="label">태그</span>
       <div class="tags">${d.tags.map((t, i) => `<span class="tag">${esc(t)}<button data-i="${i}" aria-label="${esc(t)} 태그 빼기">×</button></span>`).join('')}
         <input id="f-tag" class="field" placeholder="쉼표로 여러 개, Enter로 넣기"></div>
@@ -1003,6 +1135,12 @@ globalThis.MTWebConfig = {
 
     const q = s => el.querySelector(s);
     q('#f-title').oninput = e => { d.title = e.target.value; touch(); };
+    const catRow = q('#f-cats'), cats = liveCats();
+    const pickCat = id => { if (d.categoryId !== id) { d.categoryId = id; touch(); } catRow.querySelectorAll('.chip').forEach(b => b.setAttribute('aria-pressed', b.dataset.id === id)); };
+    const none = !cats.some(c => c.id === d.categoryId);
+    [chip('없음', null, none, null, () => pickCat('')), ...cats.map(c => chip(c.name, null, c.id === d.categoryId, c.color, () => pickCat(c.id)))]
+      .forEach((b, i) => { b.dataset.id = i ? cats[i - 1].id : ''; catRow.appendChild(b); });
+    sideScroll(catRow);
     q('#f-body').oninput = e => { d.body = e.target.value; touch(); };
     const tagIn = q('#f-tag');
     const commitTag = () => { if (tagIn.value.trim()) { addTags(tagIn.value); tagIn.value = ''; touch(); renderEditor(); el.querySelector('#f-tag').focus(); } };
